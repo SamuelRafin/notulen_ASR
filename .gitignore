@@ -1,0 +1,12 @@
+﻿.venv/
+__pycache__/
+*.pyc
+runs/
+data/
+raw_cv/
+*.wav
+*.mp3
+*.zip
+app/latency_log.csv
+
+runs_openai_whisper/

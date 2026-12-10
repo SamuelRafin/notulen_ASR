@@ -1,0 +1,4 @@
+{"model": "T3_small", "manifest": "fleurs_test.jsonl", "condition": "clean", "n": 684, "wer": 0.1552, "cer": 0.0449, "mean_rtf": 0.019}
+{"model": "T3_small", "manifest": "fleurs_test.jsonl", "condition": "noise10", "n": 684, "wer": 0.2744, "cer": 0.0934, "mean_rtf": 0.019}
+{"model": "T3_small", "manifest": "fleurs_test.jsonl", "condition": "fast125", "n": 684, "wer": 0.172, "cer": 0.0513, "mean_rtf": 0.024}
+{"model": "T3_small", "manifest": "fleurs_test.jsonl", "condition": "reverb", "n": 684, "wer": 0.2331, "cer": 0.0791, "mean_rtf": 0.019}

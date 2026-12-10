@@ -1,0 +1,15 @@
+torch
+transformers>=4.46
+peft>=0.13
+datasets>=2.20,<4.0
+accelerate
+faster-whisper
+ctranslate2
+jiwer
+soundfile
+librosa
+scipy
+pandas
+numpy
+fastapi
+uvicorn[standard]
