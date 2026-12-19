@@ -139,4 +139,4 @@ bench_results/          hasil benchmark latensi
 
 ## Penggunaan AI
 
-Sebagian kode dan draf laporan dibuat dengan bantuan Claude (Anthropic) [ISI: dan Gemini]. Semua kode dijalankan dan diuji sendiri, dan semua angka berasal dari hasil eksekusi. Rincian ada di AI Usage Log di laporan.
+Sebagian kode dan draf laporan dibuat dengan bantuan Claude dan Gemini. Semua kode dijalankan dan diuji sendiri, dan semua angka berasal dari hasil eksekusi. Rincian ada di AI Usage Log di laporan.
