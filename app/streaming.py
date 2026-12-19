@@ -18,6 +18,21 @@ def _clean(word):
     return "".join(ch for ch in word.lower() if ch.isalnum())
 
 
+def drop_repeats(words, max_run=3):
+    """Whisper kadang terjebak mengulang kata yang sama ("setiap, setiap, setiap, ...").
+    Kata yang sama lebih dari max_run kali berturut-turut dibuang."""
+    out = []
+    for w in words:
+        run = 0
+        for prev in reversed(out):
+            if _clean(prev["w"]) != _clean(w["w"]):
+                break
+            run += 1
+        if run < max_run:
+            out.append(w)
+    return out
+
+
 def build_prompt(use_default, terms):
     """Gabungkan prompt bawaan dengan nama/istilah yang diisi user di halaman web."""
     parts = []
@@ -71,6 +86,10 @@ class StreamingTranscriber:
         )
         words = []
         for seg in segments:
+            # compression ratio tinggi = teks berulang-ulang (halusinasi). Batas 2,4 sama dengan yang
+            # dipakai Whisper sendiri. Tanpa temperature fallback, segmen seperti ini harus dibuang manual.
+            if getattr(seg, "compression_ratio", 0) > 2.4:
+                continue
             for w in seg.words or []:
                 words.append({
                     "w": w.word.strip(),
@@ -78,7 +97,7 @@ class StreamingTranscriber:
                     "end": w.end + self.buffer_start,
                     "p": round(float(w.probability), 3),   # keyakinan model, 0 sampai 1
                 })
-        return words
+        return drop_repeats(words)
 
     def _drop_repeat(self, words):
         """Buffer dipotong tepat di akhir kata pasti terakhir. Karena timestamp Whisper tidak presisi,

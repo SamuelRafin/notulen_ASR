@@ -13,8 +13,9 @@ class FakeWord:
 
 
 class FakeSegment:
-    def __init__(self, words):
+    def __init__(self, words, compression_ratio=1.5):
         self.words = words
+        self.compression_ratio = compression_ratio
 
 
 class FakeModel:
@@ -68,6 +69,23 @@ def main():
         hasil += [w["w"] for w in s2.step()[0]]
     assert hasil == ["nama", "saya", "samuel"], "kata 'saya' tidak boleh dobel: %s" % hasil
     assert [w["w"] for w in s2.prev_words] == ["suka"]
+    # halusinasi pengulangan: kata sama berturut-turut dipotong jadi maksimal 3
+    model3 = FakeModel([["rapat", "ditutup"] + ["setiap"] * 20])
+    s3 = StreamingTranscriber(model3)
+    s3.add_audio(one_second())
+    s3.step()
+    assert [w["w"] for w in s3.prev_words] == ["rapat", "ditutup", "setiap", "setiap", "setiap"]
+
+    # segmen dengan compression ratio tinggi dibuang seluruhnya
+    class LoopModel:
+        def transcribe(self, audio, **kw):
+            ok = FakeSegment([FakeWord("halo", 0, 0.3)])
+            loop = FakeSegment([FakeWord("setiap", 0.4 + i * 0.1, 0.45 + i * 0.1) for i in range(30)], 8.0)
+            return [ok, loop], None
+    s4 = StreamingTranscriber(LoopModel())
+    s4.add_audio(one_second())
+    s4.step()
+    assert [w["w"] for w in s4.prev_words] == ["halo"]
     print("Semua pengecekan lolos.")
 
 

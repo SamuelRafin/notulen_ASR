@@ -60,13 +60,14 @@ def build_streams(rows, concat, max_n):
     return streams
 
 
-def simulate(model, audio, beam, prompt_mode):
+def simulate(model, audio, beam, prompt_mode, max_buffer):
     """Putar satu aliran audio dengan jam virtual, meniru app/server.py.
 
     Audio datang per 0,25 detik. Selama model bekerja, audio baru tetap masuk; begitu model
     selesai, semua audio yang sudah tiba diambil sekaligus, lalu diproses lagi kalau sudah
     ada minimal 1 detik audio baru."""
-    stream = StreamingTranscriber(model, beam_size=beam, prompt=build_prompt(prompt_mode == "default", ""))
+    stream = StreamingTranscriber(model, beam_size=beam, prompt=build_prompt(prompt_mode == "default", ""),
+                                  max_buffer_s=max_buffer)
     duration = len(audio) / SAMPLE_RATE
     n_chunks = int(np.ceil(len(audio) / CHUNK_SAMPLES))
 
@@ -128,12 +129,12 @@ def pct(values, q):
     return float(np.percentile(values, q)) if len(values) else float("nan")
 
 
-def run_config(model, beam, prompt_mode, streams):
+def run_config(model, beam, prompt_mode, max_buffer, streams):
     """Jalankan semua aliran untuk satu konfigurasi, kembalikan ringkasan dan daftar update."""
     all_updates, delays, lags, ttfts, refs, hyps = [], [], [], [], [], []
     audio_s = 0.0
     for idx, s in enumerate(streams):
-        r = simulate(model, s["audio"], beam, prompt_mode)
+        r = simulate(model, s["audio"], beam, prompt_mode, max_buffer)
         audio_s += r["duration"]
         delays += r["word_delays"]
         lags.append(r["max_lag"])
@@ -168,13 +169,15 @@ def main():
     parser.add_argument("--models", nargs="+", required=True, help="nama ukuran atau folder CTranslate2")
     parser.add_argument("--beams", nargs="+", type=int, default=[1])
     parser.add_argument("--prompts", nargs="+", choices=["default", "off"], default=["off", "default"])
+    parser.add_argument("--max_buffers", nargs="+", type=float, default=[15.0],
+                        help="batas buffer (detik) sebelum semua kata dipaksa jadi pasti")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--concat", type=int, default=5, help="jumlah kalimat per aliran (1 = tanpa digabung)")
     parser.add_argument("--max_n", type=int, default=0)
     parser.add_argument("--compute_type", default="int8")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--cpu_threads", type=int, default=0, help="0 = default faster-whisper")
-    parser.add_argument("--out_dir", default="bench_results")
+    parser.add_argument("--out_dir", default="bench_results", help="pakai folder lain supaya hasil lama tidak tertimpa")
     args = parser.parse_args()
 
     from faster_whisper import WhisperModel
@@ -191,21 +194,23 @@ def main():
         models[path] = WhisperModel(path, device=args.device, compute_type=args.compute_type,
                                     cpu_threads=args.cpu_threads)
 
-    configs = [(m, b, p) for m in args.models for b in args.beams for p in args.prompts]
+    configs = [(m, b, p, mb) for m in args.models for b in args.beams for p in args.prompts for mb in args.max_buffers]
     warm_audio = streams[0]["audio"][: 6 * SAMPLE_RATE]
     for path in args.models:  # pemanasan: hasilnya dibuang
-        simulate(models[path], warm_audio, args.beams[0], args.prompts[0])
+        simulate(models[path], warm_audio, args.beams[0], args.prompts[0], args.max_buffers[0])
 
     rows, update_rows = [], []
     for rep in range(args.repeats):  # urutan konfigurasi diacak per ulangan supaya tidak bias urutan
         order = np.random.default_rng(rep).permutation(len(configs))
         for ci in order:
-            path, beam, prompt = configs[ci]
-            summary, updates = run_config(models[path], beam, prompt, streams)
-            row = {"model": path, "beam": beam, "prompt": prompt, "repeat": rep + 1, **summary}
+            path, beam, prompt, max_buffer = configs[ci]
+            summary, updates = run_config(models[path], beam, prompt, max_buffer, streams)
+            row = {"model": path, "beam": beam, "prompt": prompt, "max_buffer": max_buffer,
+                   "cpu_threads": args.cpu_threads, "repeat": rep + 1, **summary}
             rows.append(row)
-            update_rows += [{"model": path, "beam": beam, "prompt": prompt, "repeat": rep + 1, **u} for u in updates]
-            print(f"[ulangan {rep + 1}] {path} beam={beam} prompt={prompt}: "
+            update_rows += [{"model": path, "beam": beam, "prompt": prompt, "max_buffer": max_buffer,
+                             "repeat": rep + 1, **u} for u in updates]
+            print(f"[ulangan {rep + 1}] {path} beam={beam} prompt={prompt} max_buffer={max_buffer}: "
                   f"infer median {summary['infer_median_s']:.2f}s, rtf {summary['rtf']:.2f}, "
                   f"delay kata median {summary['word_delay_median_s']:.2f}s, WER {summary['wer']:.3f}")
 
@@ -215,7 +220,7 @@ def main():
 
     cols = ["infer_median_s", "infer_p95_s", "rtf", "word_delay_median_s", "word_delay_p95_s",
             "ttft_median_s", "max_lag_s", "wer"]
-    table = result.groupby(["model", "beam", "prompt"])[cols].mean().round(3)
+    table = result.groupby(["model", "beam", "prompt", "max_buffer", "cpu_threads"])[cols].mean().round(3)
     pd.set_option("display.width", 220)
     pd.set_option("display.max_columns", 30)
     print("\nRata-rata semua ulangan:")
