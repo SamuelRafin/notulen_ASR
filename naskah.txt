@@ -1,0 +1,9 @@
+Selamat siang semuanya, terima kasih sudah hadir di rapat kelompok hari ini. Agendanya begini: progress project, pembagian tugas, dan persiapan presentasi.
+
+Pertama, soal progress. Tim backend sudah menyelesaikan API untuk login dan upload dataset. Sementara itu tim frontend masih memperbaiki tampilan dashboard, karena ada beberapa bug di halaman laporan. Kita targetkan semuanya selesai sebelum hari Jumat minggu depan.
+
+Kedua, pembagian tugas. Rina akan menyiapkan dokumentasi dan mengunggah semua kode ke repository GitHub. Budi bertanggung jawab untuk user testing dan mencatat feedback dari para pengguna. Saya sendiri akan melakukan fine-tuning model machine learning dan mengukur akurasinya.
+
+Ketiga, persiapan presentasi. Slide harus selesai paling lambat hari Rabu, dan kita latihan demo sebelum presentasi. Kalau ada kendala saat deploy ke server, tolong segera kabari di grup supaya bisa dibantu.
+
+Ada pertanyaan atau usulan lain? Kalau tidak ada, rapat kita tutup. Terima kasih, sampai bertemu di meeting berikutnya.

@@ -1,12 +1,18 @@
 ﻿.venv/
+venv/
 __pycache__/
 *.pyc
 runs/
+runs_openai_whisper/
 data/
 raw_cv/
 *.wav
 *.mp3
+*.m4a
 *.zip
-app/latency_log.csv
 
-runs_openai_whisper/
+# log dan rekaman lokal (privasi peserta user testing)
+app/latency_log*.csv
+app/rekaman_sesi/
+rekaman_mentah/
+bench_user/

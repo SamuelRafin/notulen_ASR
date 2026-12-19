@@ -1,0 +1,5 @@
+model,beam,prompt,infer_median_s,infer_p95_s,rtf,word_delay_median_s,word_delay_p95_s,ttft_median_s,max_lag_s,wer
+runs/T2/ct2,1,default,0.663,1.746,0.766,4.701,9.143,2.025,2.945,0.439
+runs/T2/ct2,1,off,0.592,0.686,0.589,3.417,5.929,1.528,0.75,0.455
+runs_openai_whisper/T3_small/ct2,1,default,1.927,2.535,1.022,7.774,15.748,2.665,3.665,0.205
+runs_openai_whisper/T3_small/ct2,1,off,1.994,2.493,1.017,7.404,16.713,2.632,2.586,0.234

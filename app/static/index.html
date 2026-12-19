@@ -70,6 +70,15 @@
   button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   #stats { margin-left: auto; color: var(--muted); font-size: 0.9rem; }
   #error { color: var(--rec); margin-top: 12px; min-height: 1.4em; }
+
+  .terms { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 0.95rem; }
+  .terms input { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line);
+                 background: var(--paper); color: var(--ink); }
+  .hint { color: var(--muted); font-size: 0.85rem; }
+  /* kata yang modelnya kurang yakin: digarisbawahi oranye supaya mudah dicek */
+  .low { text-decoration: underline wavy #d98b1f; text-underline-offset: 4px; }
+  .editable { outline: none; border-radius: 3px; }
+  .editable:focus { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 </style>
 </head>
 <body>
@@ -79,8 +88,15 @@
     <div id="status"><span id="dot"></span><span id="statusText">Siap</span></div>
   </header>
 
+  <label class="terms">
+    Nama peserta dan istilah penting (opsional)
+    <input id="terms" type="text" placeholder="contoh: Samuel, Rafin, FastAPI, sprint review">
+    <span class="hint">Membantu model menulis nama dan istilah dengan benar. Pisahkan dengan koma.</span>
+  </label>
+
   <section id="paper" aria-live="polite">
-    <p id="empty">Tekan Mulai merekam, lalu bicara. Teks yang sudah pasti tampil hitam, teks sementara tampil abu-abu miring.</p>
+    <p id="empty">Tekan Mulai merekam, lalu bicara. Teks yang sudah pasti tampil hitam, teks sementara tampil abu-abu miring.
+    Kata bergaris bawah oranye berarti model kurang yakin. Setelah selesai, teks bisa diklik dan diedit sebelum diunduh.</p>
   </section>
 
   <div class="controls">
@@ -132,7 +148,9 @@ registerProcessor("pcm16", Pcm16Processor);
 
 const $ = (id) => document.getElementById(id);
 let ws = null, ctx = null, micStream = null;
-let lines = [];       // {start, text, lastEnd}
+const LOW_CONF = 0.35; // kata dengan keyakinan di bawah ini diberi garis bawah oranye (nilai awal, cek lagi dengan data E4)
+let lines = [];       // {start, words: [{w, p}], lastEnd}
+let serverInfo = "";
 let partial = "";
 
 function fmtTime(sec) {
@@ -149,9 +167,9 @@ function addConfirmed(words) {
   for (const w of words) {
     const cur = lines[lines.length - 1];
     if (!cur || w.start - cur.lastEnd > 1.2) {
-      lines.push({ start: w.start, text: w.w, lastEnd: w.end });
+      lines.push({ start: w.start, words: [w], lastEnd: w.end });
     } else {
-      cur.text += " " + w.w;
+      cur.words.push(w);
       cur.lastEnd = w.end;
     }
   }
@@ -174,7 +192,19 @@ function render() {
     t.className = "time";
     t.textContent = fmtTime(ln.start);
     const body = document.createElement("span");
-    body.textContent = ln.text;
+    body.className = "body";
+    ln.words.forEach((w, k) => {
+      if (k > 0) body.append(" ");
+      if (w.p !== undefined && w.p < LOW_CONF) {
+        const s = document.createElement("span");
+        s.className = "low";
+        s.title = "Keyakinan model " + Math.round(w.p * 100) + "%";
+        s.textContent = w.w;
+        body.appendChild(s);
+      } else {
+        body.append(w.w);
+      }
+    });
     if (idx === lines.length - 1 && partial) {
       const p = document.createElement("span");
       p.className = "partial";
@@ -223,11 +253,13 @@ async function start() {
   ws = new WebSocket(proto + location.host + "/ws");
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
+    ws.send(JSON.stringify({ type: "config", terms: $("terms").value }));
     node.port.onmessage = (e) => { if (ws && ws.readyState === 1) ws.send(e.data); };
     setStatus("Mendengarkan", true);
     $("startBtn").disabled = true;
     $("stopBtn").disabled = false;
     $("downloadBtn").disabled = true;
+    $("terms").disabled = true;
     render();
   };
   ws.onmessage = (e) => {
@@ -236,7 +268,7 @@ async function start() {
     partial = msg.partial;
     render();
     if (msg.type === "update") {
-      $("stats").textContent = "Waktu proses update terakhir: " + msg.infer_s.toFixed(1) + " dtk";
+      $("stats").textContent = serverInfo + " | update terakhir " + msg.infer_s.toFixed(1) + " dtk";
     } else {
       finishUi();
     }
@@ -263,13 +295,22 @@ function finishUi() {
   $("startBtn").disabled = false;
   $("stopBtn").disabled = true;
   $("downloadBtn").disabled = lines.length === 0;
+  $("terms").disabled = false;
+  // setelah selesai, tiap baris bisa diedit langsung untuk memperbaiki salah tulis
+  document.querySelectorAll("#paper .body").forEach((b) => {
+    b.contentEditable = "true";
+    b.classList.add("editable");
+  });
+  if (lines.length) $("stats").textContent = serverInfo + " | klik teks untuk mengedit";
   if (ws) ws.close();
   ws = null;
 }
 
 function download() {
   const header = "Notulen rapat\nTanggal: " + new Date().toLocaleDateString("id-ID") + "\n\n";
-  const body = lines.map((ln) => "[" + fmtTime(ln.start) + "] " + ln.text).join("\n");
+  // ambil teks dari layar, jadi hasil editan user ikut terunduh
+  const bodies = document.querySelectorAll("#paper .body");
+  const body = lines.map((ln, i) => "[" + fmtTime(ln.start) + "] " + bodies[i].textContent.trim()).join("\n");
   const blob = new Blob([header + body + "\n"], { type: "text/plain;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -277,6 +318,11 @@ function download() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+fetch("/info").then((r) => r.json()).then((i) => {
+  serverInfo = "Model " + i.model + " · " + i.device.toUpperCase() + " · beam " + i.beam;
+  $("stats").textContent = serverInfo;
+}).catch(() => {});
 
 $("startBtn").addEventListener("click", start);
 $("stopBtn").addEventListener("click", stop);

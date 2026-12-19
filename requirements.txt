@@ -13,3 +13,4 @@ pandas
 numpy
 fastapi
 uvicorn[standard]
+av

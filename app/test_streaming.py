@@ -3,12 +3,13 @@ Jalankan dari folder app/:  python test_streaming.py
 """
 import numpy as np
 
-from streaming import SAMPLE_RATE, StreamingTranscriber
+from streaming import SAMPLE_RATE, StreamingTranscriber, build_prompt
 
 
 class FakeWord:
-    def __init__(self, word, start, end):
+    def __init__(self, word, start, end, probability=0.9):
         self.word, self.start, self.end = " " + word, start, end
+        self.probability = probability
 
 
 class FakeSegment:
@@ -49,11 +50,24 @@ def main():
         print(step_no + 1, "pasti:", [w["w"] for w in confirmed], "| sementara:", partial)
 
     assert confirmed_text == ["selamat", "pagi", "semuanya"], confirmed_text
+    assert all("p" in w for w in stream.prev_words), "nilai keyakinan kata harus ikut terkirim"
     assert stream.prev_words and [w["w"] for w in stream.prev_words] == ["hari", "ini"]
 
     model.hypotheses = [["hari", "ini", "kita", "rapat"]]
     words, _ = stream.finish()
     assert [w["w"] for w in words] == ["hari", "ini", "kita", "rapat"]
+    assert build_prompt(False, "") is None
+    assert build_prompt(False, "Samuel, FastAPI") == "Nama dan istilah: Samuel, FastAPI."
+    assert build_prompt(True, "").startswith("Notulen rapat")
+    # kata dobel di sambungan buffer: "saya" sudah pasti, lalu muncul lagi di awal buffer baru
+    model2 = FakeModel([["nama", "saya"], ["nama", "saya", "samuel"], ["saya", "samuel", "suka"]])
+    s2 = StreamingTranscriber(model2)
+    hasil = []
+    for _ in range(3):
+        s2.add_audio(one_second())
+        hasil += [w["w"] for w in s2.step()[0]]
+    assert hasil == ["nama", "saya", "samuel"], "kata 'saya' tidak boleh dobel: %s" % hasil
+    assert [w["w"] for w in s2.prev_words] == ["suka"]
     print("Semua pengecekan lolos.")
 
 
