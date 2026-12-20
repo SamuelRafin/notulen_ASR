@@ -7,13 +7,20 @@ Final project COMP6822001 Speech Recognition dan COMP6826001 Deep Learning, BINU
 ## Fitur
 
 - Transkripsi real-time dari mikrofon browser lewat WebSocket
-- Teks pasti (hitam) dan teks sementara (abu-abu)
 - Kata yang modelnya kurang yakin diberi garis bawah oranye
 - Kolom nama peserta dan istilah penting untuk membantu model
 - Transkrip bisa diedit lalu diunduh sebagai `.txt` bertimestamp
 - Otomatis memakai GPU NVIDIA kalau ada, CPU kalau tidak
 
+## Cara cepat mencoba
+
+1. Pasang Python 3.10 atau lebih baru, lalu `pip install faster-whisper fastapi "uvicorn[standard]"`
+2. Unduh `model_T3_small_ct2.zip` dari [Google Drive](https://drive.google.com/drive/folders/1pibsGfiLhYqbOopVgguHByosKV8fYMrL?usp=sharing), ekstrak sehingga ada folder `runs_openai_whisper/T3_small/ct2/` berisi `model.bin`
+3. Jalankan server (lihat [Menjalankan aplikasi](#menjalankan-aplikasi)), buka http://localhost:8000, tekan **Mulai merekam**, lalu bicara
+
 ## Hasil utama
+
+WER (Word Error Rate) = persentase kata yang salah; makin kecil makin baik.
 
 WER (%) di FLEURS `id_id` test (684 kalimat), faster-whisper int8, beam 1:
 
@@ -34,6 +41,8 @@ Latensi di aplikasi (CPU Intel Core i5-12400F, int8, beam 1, prompt off, rekaman
 | T3_small | 23,4 | 1,99 dtk | 7,40 dtk |
 
 Detail lengkap ada di folder `results/`, `results_openai_whisper/`, dan `bench_results/`.
+
+User testing dengan 5 peserta (rekaman naskah rapat, model T3_small): WER gabungan 19,7% dan rata-rata kuesioner 4,1 dari 5.
 
 ## Model hasil training
 
@@ -97,6 +106,7 @@ python train_lora.py --train data/fleurs_train.jsonl --dev data/fleurs_validatio
 
 # konversi ke format faster-whisper
 ct2-transformers-converter --model runs/T2/merged --output_dir runs/T2/ct2 --copy_files tokenizer.json preprocessor_config.json --quantization float16
+# ganti runs/T2 dengan folder model lain, misalnya runs_openai_whisper/T3_small
 
 # evaluasi (kondisi: clean, noise20, noise10, noise5, fast125, reverb)
 python evaluate.py --model base --manifest data/fleurs_test.jsonl --name B0 --condition clean
