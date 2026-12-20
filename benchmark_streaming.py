@@ -46,8 +46,9 @@ def build_streams(rows, concat, max_n):
     gap = np.zeros(int(0.7 * SAMPLE_RATE), dtype=np.float32)
     streams = []
     for i in range(0, len(rows), concat):
-        parts, texts = [], []
+        parts, texts, names = [], [], []
         for row in rows[i:i + concat]:
+            names.append(os.path.splitext(os.path.basename(row["audio"]))[0])
             audio, sr = sf.read(row["audio"], dtype="float32")
             if sr != SAMPLE_RATE:
                 raise SystemExit(f"{row['audio']} bukan 16 kHz. Konversi dulu: ffmpeg -i in.m4a -ar 16000 -ac 1 out.wav")
@@ -56,7 +57,7 @@ def build_streams(rows, concat, max_n):
             parts += [audio, gap]
             if row.get("text"):
                 texts.append(row["text"])
-        streams.append({"audio": np.concatenate(parts), "text": " ".join(texts)})
+        streams.append({"audio": np.concatenate(parts), "text": " ".join(texts), "name": "+".join(names)})
     return streams
 
 
@@ -132,6 +133,7 @@ def pct(values, q):
 def run_config(model, beam, prompt_mode, max_buffer, streams):
     """Jalankan semua aliran untuk satu konfigurasi, kembalikan ringkasan dan daftar update."""
     all_updates, delays, lags, ttfts, refs, hyps = [], [], [], [], [], []
+    per_audio = []  # hasil per rekaman (misalnya per peserta user testing)
     audio_s = 0.0
     for idx, s in enumerate(streams):
         r = simulate(model, s["audio"], beam, prompt_mode, max_buffer)
@@ -145,6 +147,13 @@ def run_config(model, beam, prompt_mode, max_buffer, streams):
         if s["text"]:
             refs.append(s["text"])
             hyps.append(r["hypothesis"])
+        one_wer = one_cer = float("nan")
+        if s["text"]:
+            one_wer, one_cer = compute_wer_cer([s["text"]], [r["hypothesis"]])
+        sp = [u["infer_s"] for u in r["updates"] if u["has_text"]]
+        per_audio.append({"audio": s["name"], "audio_s": round(r["duration"], 1), "wer": one_wer, "cer": one_cer,
+                          "infer_median_s": pct(sp, 50), "word_delay_median_s": pct(r["word_delays"], 50),
+                          "ttft_s": r["ttft"], "hypothesis": r["hypothesis"]})
 
     speech = [u["infer_s"] for u in all_updates if u["has_text"]]
     total_infer = sum(u["infer_s"] for u in all_updates)
@@ -160,7 +169,7 @@ def run_config(model, beam, prompt_mode, max_buffer, streams):
         "ttft_median_s": pct(ttfts, 50), "max_lag_s": max(lags) if lags else float("nan"),
         "wer": wer, "cer": cer,
     }
-    return summary, all_updates
+    return summary, all_updates, per_audio
 
 
 def main():
@@ -199,12 +208,14 @@ def main():
     for path in args.models:  # pemanasan: hasilnya dibuang
         simulate(models[path], warm_audio, args.beams[0], args.prompts[0], args.max_buffers[0])
 
-    rows, update_rows = [], []
+    rows, update_rows, audio_rows = [], [], []
     for rep in range(args.repeats):  # urutan konfigurasi diacak per ulangan supaya tidak bias urutan
         order = np.random.default_rng(rep).permutation(len(configs))
         for ci in order:
             path, beam, prompt, max_buffer = configs[ci]
-            summary, updates = run_config(models[path], beam, prompt, max_buffer, streams)
+            summary, updates, per_audio = run_config(models[path], beam, prompt, max_buffer, streams)
+            audio_rows += [{"model": path, "beam": beam, "prompt": prompt, "max_buffer": max_buffer,
+                            "repeat": rep + 1, **a} for a in per_audio]
             row = {"model": path, "beam": beam, "prompt": prompt, "max_buffer": max_buffer,
                    "cpu_threads": args.cpu_threads, "repeat": rep + 1, **summary}
             rows.append(row)
@@ -217,6 +228,8 @@ def main():
     result = pd.DataFrame(rows)
     result.to_csv(os.path.join(args.out_dir, "streaming_summary.csv"), index=False)
     pd.DataFrame(update_rows).to_csv(os.path.join(args.out_dir, "streaming_updates.csv"), index=False)
+    per_audio = pd.DataFrame(audio_rows)
+    per_audio.to_csv(os.path.join(args.out_dir, "streaming_per_audio.csv"), index=False, encoding="utf-8-sig")
 
     cols = ["infer_median_s", "infer_p95_s", "rtf", "word_delay_median_s", "word_delay_p95_s",
             "ttft_median_s", "max_lag_s", "wer"]
@@ -226,6 +239,8 @@ def main():
     print("\nRata-rata semua ulangan:")
     print(table)
     table.to_csv(os.path.join(args.out_dir, "streaming_table.csv"))
+    print("\nPer rekaman (WER dan keterlambatan kata median):")
+    print(per_audio[["model", "prompt", "repeat", "audio", "audio_s", "wer", "word_delay_median_s"]].round(3).to_string(index=False))
 
 
 if __name__ == "__main__":

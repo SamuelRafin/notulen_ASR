@@ -17,8 +17,8 @@ from scipy.signal import resample_poly
 SR = 16000
 RAW_DIR = "rekaman_mentah"
 OUT_DIR = os.path.join("data", "e4")
-AV_EXT = (".m4a", ".aac", ".mp4")
-SF_EXT = (".wav", ".mp3", ".flac", ".ogg")
+AV_EXT = (".m4a", ".aac", ".mp4", ".opus", ".ogg")
+SF_EXT = (".wav", ".mp3", ".flac")
 
 
 def read_with_av(path):

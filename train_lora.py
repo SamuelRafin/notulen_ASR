@@ -1,9 +1,9 @@
-"""Fine-tune Whisper dengan LoRA (skenario T1/T2) atau full fine-tuning (T4).
+"""Fine-tune Whisper dengan LoRA (skenario T1, T2, T3_small) memakai data FLEURS id_id.
 
 Contoh T1 (tanpa augmentasi):
-  python train_lora.py --train data/cv_train.jsonl --dev data/cv_dev.jsonl --out runs/T1
+  python train_lora.py --train data/fleurs_train.jsonl --dev data/fleurs_validation.jsonl --out runs/T1
 Contoh T2 (dengan augmentasi):
-  python train_lora.py --train data/cv_train.jsonl --dev data/cv_dev.jsonl --out runs/T2 --augment
+  python train_lora.py --train data/fleurs_train.jsonl --dev data/fleurs_validation.jsonl --out runs/T2 --augment
 """
 import argparse
 import json

@@ -37,12 +37,13 @@ Detail lengkap ada di folder `results/`, `results_openai_whisper/`, dan `bench_r
 
 ## Model hasil training
 
-File model tidak disimpan di repo karena ukurannya besar. Unduh folder `ct2` di sini:
+File model tidak disimpan di repo karena ukurannya besar. Unduh dari Google Drive:
+https://drive.google.com/drive/folders/1pibsGfiLhYqbOopVgguHByosKV8fYMrL?usp=sharing
 
-- T2 (whisper-base + LoRA): [ISI: link Google Drive / HuggingFace]
-- T3_small (whisper-small + LoRA): [ISI: link]
+- `model_T2_ct2.zip`: T2 (whisper-base + LoRA r16 + augmentasi)
+- `model_T3_small_ct2.zip`: T3_small (whisper-small + LoRA r32), model utama aplikasi
 
-Taruh di `runs/T2/ct2` dan `runs_openai_whisper/T3_small/ct2`.
+Ekstrak zip, lalu taruh folder `ct2` di `runs/T2/ct2` dan `runs_openai_whisper/T3_small/ct2`.
 
 ## Menjalankan aplikasi
 
